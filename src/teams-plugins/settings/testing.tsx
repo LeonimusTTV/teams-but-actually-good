@@ -1,6 +1,7 @@
 import React from "react";
 import testingUrl from "../../svgs/testing.svg";
 import { injectNotificationModal } from "../../utils/notifications";
+import createIcon from "../../utils/icon";
 
 export default function Testing({ ReactLib }: { ReactLib: typeof React }) {
   void ReactLib;
@@ -16,14 +17,7 @@ export default function Testing({ ReactLib }: { ReactLib: typeof React }) {
   return (
     <div className="tbg-container">
       <div className="tbg-default-display-flex">
-        <img
-          src={testingUrl}
-          style={{
-            height: "17px",
-            filter: "brightness(0) invert(1)",
-          }}
-          aria-hidden="true"
-        />
+        {createIcon(testingUrl, ReactLib.createElement)}
         <span>Testing</span>
       </div>
       <div className="tbg-plugin-container">

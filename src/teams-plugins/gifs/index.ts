@@ -250,6 +250,9 @@ const betterGifs: GifsPlugin = {
   },
 
   changeDefaultCategories(categories: GifChild[]) {
+    if (categories.length < 8 || categories.some((c) => !c?.props)) {
+      return categories;
+    }
     categories[1].props.src =
       "https://static.klipy.com/ii/35ccce3d852f7995dd2da910f2abd795/77/6b/K1tmEAl8.webp";
     categories[2].props.src =
@@ -273,6 +276,8 @@ const betterGifs: GifsPlugin = {
 
     const gifs: GifItem[] = [];
     for (const gif of children) {
+      // Still loading (placeholders): leave Teams' children untouched
+      if (!gif?.props?.gif) return children;
       gifs.push(gif.props.gif as GifItem);
     }
 
@@ -285,6 +290,10 @@ const betterGifs: GifsPlugin = {
   },
 
   manageGifsCategoryEmojis(children: GifChild[]) {
+    // This Grid is shared by every section of the picker (emojis, stickers...),
+    // children can be null, a single element, etc.
+    if (!Array.isArray(children) || children.length === 0) return children;
+
     if (children[0]?.key == "0" && children[0]?.props?.gif != null) {
       return this.defaultGifsSearch(children);
     }
@@ -318,15 +327,18 @@ const betterGifs: GifsPlugin = {
           replace: "$1$self.setCategoryOpened($2)$3",
         },
         {
-          match: /(\[\w+,\w+\])=(\w+\.useState\(""\))/,
-          replace: "$1=($self._r=$2,$self.setUpdate=$self._r[1],$self._r)",
+          // Keep Teams' search term state untouched, and add our own counter state to force a re-render
+          match: /(\[[\w$]+,[\w$]+\])=(([\w$]+)\.useState\(""\))/,
+          replace:
+            "$1=($self._r=$2,$self.setUpdate=$3.useState(0)[1],$self._r)",
         },
       ],
     },
     {
-      find: /"fui-Grid",\w+=\w+\.forwardRef/,
+      find: /"fui-Grid",[\w$]+\.grid/,
       replacement: {
-        match: /(const\{rows:\w+,columns:\w+,className:\w+,\.\.\.\w+\}=(\w+))/,
+        match:
+          /((?:const|let)\{rows:[\w$]+,columns:[\w$]+,className:[\w$]+,\.\.\.[\w$]+\}=([\w$]+))/,
         replace: "$2.children=$self.manageGifsCategoryEmojis($2.children);$1",
       },
     },

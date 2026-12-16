@@ -363,7 +363,7 @@ function patchFactory(
         if (newCode === code) {
           easyLogger(
             "warn",
-            `Patch from ${patchPlugin || "unknown"} had no effect on module ${String(moduleId)}`,
+            `Patch from ${patchPlugin || "unknown"} had no effect on module ${String(moduleId)}, replacement match: ${replacement.match}, replacement string: ${JSON.stringify(replaceString)}`,
           );
           continue;
         }
