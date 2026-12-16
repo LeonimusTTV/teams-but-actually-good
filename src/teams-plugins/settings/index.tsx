@@ -14,22 +14,25 @@ import Sync from "./sync";
 
 injectStyles(styles, "teams-but-good-settings");
 
+type TabElement = {
+  key: string | null;
+  ref?: unknown;
+  props?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+type TabListProps = {
+  "data-tid"?: string;
+  selectedValue?: unknown;
+  children?: unknown;
+  [key: string]: unknown;
+};
+
+const PLUGIN_TAB = "plugin_settings";
+const TEMPLATE_TAB = "general";
+
 interface SettingsPluginType extends Plugin {
-  addNewChildren(elementsProp: {
-    children?: Array<{
-      key: string;
-      ref?: unknown;
-      props?: {
-        children?: Array<{
-          key: string;
-          ref?: unknown;
-          props?: Record<string, unknown>;
-        }>;
-        [key: string]: unknown;
-      };
-    }>;
-    "aria-label"?: string;
-  }): typeof elementsProp;
+  addNewChildren(props: TabListProps): TabListProps;
   changeName(value: string): string;
   addCustomContent(ReactLib: typeof React): React.JSX.Element;
 }
@@ -54,82 +57,50 @@ const settingsPlugin: SettingsPluginType = {
     },
   },
 
-  addNewChildren(elementsProp: {
-    children?: Array<{
-      key: string;
-      ref?: unknown;
-      props?: {
-        children?: Array<{
-          key: string;
-          ref?: unknown;
-          props?: Record<string, unknown>;
-        }>;
-        [key: string]: unknown;
-      };
-    }>;
-    "aria-label"?: string;
-  }) {
-    const rootChildren = elementsProp?.children;
-    if (!Array.isArray(rootChildren) || !elementsProp["aria-label"]) {
-      return elementsProp;
+  addNewChildren(props: TabListProps) {
+    // TabList is a generic Fluent component, only touch the settings one
+    if (props?.["data-tid"] !== "settings-list") {
+      return props;
     }
 
-    const navigationPane = rootChildren[1];
-    const categoryPane = rootChildren[2];
-    const navigationChildren = navigationPane?.props?.children;
-    const categoryChildren = categoryPane?.props?.children;
-
-    if (
-      !Array.isArray(navigationChildren) ||
-      !Array.isArray(categoryChildren) ||
-      categoryChildren.some(
-        (child: { key: string }) => child?.key === "plugin_settings",
-      )
-    ) {
-      return elementsProp;
+    const children = props.children;
+    if (!Array.isArray(children)) {
+      return props;
     }
 
-    const template = categoryChildren.find(
-      (child: { key: string }) => child?.key === "general",
-    );
+    const tabs = children as TabElement[];
+    const isTab = (child: TabElement, value: string) =>
+      child?.key === value ||
+      Object.values(child?.props ?? {}).some((v) => v === value);
+
+    if (tabs.some((child) => isTab(child, PLUGIN_TAB))) {
+      return props;
+    }
+
+    const template = tabs.find((child) => isTab(child, TEMPLATE_TAB));
     if (!template?.props) {
-      return elementsProp;
+      return props;
     }
 
-    const newChild = {
+    // Swap every prop that identifies the "general" tab (value, category, ...)
+    const newProps: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(template.props)) {
+      newProps[k] = v === TEMPLATE_TAB ? PLUGIN_TAB : v;
+    }
+    if ("isActive" in newProps) {
+      newProps.isActive = props.selectedValue === PLUGIN_TAB;
+    }
+
+    const newChild: TabElement = {
       ...template,
-      key: "plugin_settings",
+      key: PLUGIN_TAB,
       ref: null,
-      props: {
-        ...template.props,
-        category: "plugin_settings",
-        isActive: categoryPane.key === "plugin_settings",
-      },
-    };
-
-    const newChildrenTwo = [newChild, ...categoryChildren];
-
-    const newChildrenOne = [newChild, ...navigationChildren];
-
-    const nextRootChildren = [...rootChildren];
-    nextRootChildren[1] = {
-      ...navigationPane,
-      props: {
-        ...navigationPane.props,
-        children: newChildrenOne,
-      },
-    };
-    nextRootChildren[2] = {
-      ...categoryPane,
-      props: {
-        ...categoryPane.props,
-        children: newChildrenTwo,
-      },
+      props: newProps,
     };
 
     return {
-      ...elementsProp,
-      children: nextRootChildren,
+      ...props,
+      children: [newChild, ...tabs],
     };
   },
 
@@ -306,9 +277,9 @@ const settingsPlugin: SettingsPluginType = {
   // Plugin patches
   patches: [
     {
-      find: 'smaller:"8px",small:"10px",medium:"15px",large:"30px"',
+      find: 'displayName="TabList',
       replacement: {
-        match: /(forwardRef\(function\(([\w$]+),[\w$]+\)\{)/,
+        match: /(forwardRef\(\(([\w$]+),[\w$]+\)=>\{)/,
         replace: "$1$2=$self.addNewChildren($2);",
       },
     },
