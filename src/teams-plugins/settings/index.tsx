@@ -296,19 +296,14 @@ const settingsPlugin: SettingsPluginType = {
       replacement: [
         {
           match:
-            /([\w$]+\.[\w$]+\)\(\)\.stringTranslate\("framework",[\w$]+\);return\(0,[\w$]+\.[\w$]+\)\([\w$]+\.Fragment,\{children:)([\w$]+)/,
-          replace: "$1$self.changeName($2)",
+            /(?<![\w$.])((?:\(0,[\w$]+\.[\w$]+\)\(\)|[\w$]+)\.stringTranslate\("framework",[\w$]+\))/g,
+          replace: "$self.changeName($1)",
         },
         {
           match:
-            /([\w$]+=\(0,[\w$]+\.useCallback\)\(([\w$]+)=>{const [\w$]+=!\([\w$]+===[\w$]+-1\);)/,
-          replace: "$1$2=$self.changeName($2);",
+            /([\w$]+=(?:\(0,[\w$]+\.useCallback\)|[\w$]+\.useCallback)\(([\w$]+)=>\{)((?:const|let) [\w$]+=(?:!\([\w$]+===[\w$]+-1\)|[\w$]+!==[\w$]+-1))/,
+          replace: "$1$2=$self.changeName($2);$3",
         },
-      ],
-    },
-    {
-      find: '("framework","accessibility_juno");return(0',
-      replacement: [
         {
           match: /(\[[\w$]+\.[\w$]+\.TeamsLabs]:([\w$]+\.[\w$]+))/,
           replace: "$1,['plugin_settings']:$2",
