@@ -105,20 +105,21 @@ const copyMessage: copyMessagePlugin = {
       find: '-tid":"message-actions-copy-link',
       replacement: [
         {
+          // Declare our button right before the copy-link wrapper component, reusing its createElement
           match:
-            /(\((\w+),{\.\.\.\w+,content:\w+,"data-tid":"message-actions-copy-link",floated:"right",onClick:\w+,disabled:\w+,icon:\(0,(\w+)\.(\w+)\)\(\w+\.\w+,{}\),title:\w+,"aria-label":\w+}\)})/,
+            /let ([\w$]+)=(\(\{wrapperElement:[\w$]+,wrapperElementProps:[\w$]+,content:[\w$]+,ariaLabel:[\w$]+,onClick:[\w$]+,disabled:[\w$]+(?:,enableTooltipStandardization:[\w$]+)?\}\)=>\{let [\w$]+=[\w$]+\|\|[\w$]+\.[\w$]+,[\w$]+=\(0,([\w$]+)\.([\w$]+)\)\()/,
           replace:
-            "$1,copyMessageButtonComposent=(cProps)=>$self.renderCopyMessageComposent($3.$4,cProps.wrapperElement,cProps.wrapperElementProps),copyMessageButton=(i)=>$self.renderCopyMessageButton(i,copyMessageButtonComposent)",
+            "let copyMessageButtonComposent=(cProps)=>$self.renderCopyMessageComposent($3.$4,cProps.wrapperElement,cProps.wrapperElementProps),copyMessageButton=(i)=>$self.renderCopyMessageButton(i,copyMessageButtonComposent),$1=$2",
         },
         {
           match:
-            /({id:"copy-link",Component:\w+,hasDivider:!1,shouldRender:(\w+)},)/,
+            /({id:"copy-link",Component:[\w$]+,hasDivider:!1,shouldRender:([\w$]+)},)/,
           replace:
             '$1{id:"copy-message",Component:copyMessageButton,hasDivider:!1,shouldRender:$2},',
         },
         {
           match:
-            /(\w+)=\((\w+),(\w+)\)=>\3\.filter\((\w+)=>\2\.includes\(\4\.id\)\)/,
+            /([\w$]+)=\(([\w$]+),([\w$]+)\)=>\3\.filter\(([\w$]+)=>\2\.includes\(\4\.id\)\)/,
           replace:
             '$1=($2,$3)=>$3.filter($4=>$2.includes($4.id)||($4.id==="copy-message"&&$2.includes("copy-link")))',
         },
