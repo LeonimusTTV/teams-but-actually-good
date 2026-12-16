@@ -3,6 +3,7 @@ import type { EditorView } from "codemirror";
 import windowUrl from "../../svgs/window.svg";
 import { getMainSetting, setMainSetting } from "../../utils/storage";
 import { themeRegistry } from "../../interface";
+import createIcon from "../../utils/icon";
 
 export default function Themes({ ReactLib }: { ReactLib: typeof React }) {
   void ReactLib;
@@ -118,14 +119,7 @@ export default function Themes({ ReactLib }: { ReactLib: typeof React }) {
     <div>
       <div className="tbg-container">
         <div className="tbg-default-display-flex">
-          <img
-            src={windowUrl}
-            style={{
-              height: "stretch",
-              filter: "brightness(0) invert(1)",
-            }}
-            aria-hidden="true"
-          />
+          {createIcon(windowUrl, ReactLib.createElement)}
           <span>Themes</span>
         </div>
         <div className="tbg-plugin-container">

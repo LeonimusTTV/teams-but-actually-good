@@ -4,6 +4,7 @@ import { getAllPluginSettings } from "../../utils/storage";
 import type { EditorView } from "codemirror";
 import { setPluginSettings, setMainSettings } from "../../utils/storage";
 import { PluginStorageValue } from "../../types/types";
+import createIcon from "../../utils/icon";
 
 // http://localhost:3001
 const BASE_URL = "https://api.teamsbutactuallygood.dev";
@@ -209,14 +210,7 @@ export default function Sync({ ReactLib }: { ReactLib: typeof React }) {
     <div>
       <div className="tbg-container">
         <div className="tbg-default-display-flex">
-          <img
-            src={syncSVGURL}
-            style={{
-              height: "17px",
-              filter: "brightness(0) invert(1)",
-            }}
-            aria-hidden="true"
-          />
+          {createIcon(syncSVGURL, ReactLib.createElement)}
           <span>Sync</span>
         </div>
         <div className="tbg-plugin-container">

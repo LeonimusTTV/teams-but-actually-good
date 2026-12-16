@@ -11,6 +11,7 @@ import { OptionType } from "../../types/types";
 import Themes from "./themes";
 import Testing from "./testing";
 import Sync from "./sync";
+import createIcon from "../../utils/icon";
 
 injectStyles(styles, "teams-but-good-settings");
 
@@ -128,14 +129,7 @@ const settingsPlugin: SettingsPluginType = {
       <div>
         <div className="tbg-container">
           <div className="tbg-default-display-flex">
-            <img
-              src={cogwheelUrl}
-              style={{
-                height: "17px",
-                filter: "brightness(0) invert(1)",
-              }}
-              aria-hidden="true"
-            />
+            {createIcon(cogwheelUrl, ReactLib.createElement)}
             <span>Plugins</span>
           </div>
           <div className="tbg-plugin-container">
@@ -153,14 +147,7 @@ const settingsPlugin: SettingsPluginType = {
                           title="Configure plugin"
                           onClick={() => setActivePlugin(plugin)}
                         >
-                          <img
-                            src={cogwheelUrl}
-                            style={{
-                              width: "1em",
-                              filter: "brightness(0) invert(1)",
-                            }}
-                            aria-hidden="true"
-                          />
+                          {createIcon(cogwheelUrl, ReactLib.createElement, "1em")}
                         </button>
                       ) : (
                         <button
@@ -169,14 +156,7 @@ const settingsPlugin: SettingsPluginType = {
                           title="Configure plugin"
                           onClick={() => setActivePlugin(plugin)}
                         >
-                          <img
-                            src={infoUrl}
-                            style={{
-                              width: "1em",
-                              filter: "brightness(0) invert(1)",
-                            }}
-                            aria-hidden="true"
-                          />
+                          {createIcon(infoUrl, ReactLib.createElement, "1em")}
                         </button>
                       )}
                       <div
