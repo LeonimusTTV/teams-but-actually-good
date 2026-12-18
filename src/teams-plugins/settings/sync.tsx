@@ -1,270 +1,360 @@
 import React from "react";
 import syncSVGURL from "../../svgs/sync.svg";
-import { getAllPluginSettings } from "../../utils/storage";
-import type { EditorView } from "codemirror";
-import { setPluginSettings, setMainSettings } from "../../utils/storage";
-import { PluginStorageValue } from "../../types/types";
 import createIcon from "../../utils/icon";
+import {
+  NotConnectedError,
+  PairingStart,
+  checkConnection,
+  disconnect,
+  downloadSettings,
+  getVerificationUrl,
+  isConnected,
+  startPairing,
+  uploadSettings,
+  waitForPairing,
+} from "../../utils/api";
+import { notify } from "../../utils/notifications";
+import { DOCS_URL, TBAG_VERSION, notifyRestartNeeded } from "../../utils/plugin-health";
+import {
+  SnapshotError,
+  applySettings,
+  buildSnapshot,
+  getSettingsData,
+  parseSettings,
+} from "../../utils/settings-snapshot";
 
-// http://localhost:3001
-const BASE_URL = "https://api.teamsbutactuallygood.dev";
-const API_VERSION = "v1";
+type Busy = "upload" | "download" | "import" | "export" | null;
+type Confirm = "upload" | "download" | null;
 
-function DownloadModal({
-  ReactLib,
-  onClose,
-}: {
-  ReactLib: typeof React;
-  onClose: () => void;
-}) {
-  void ReactLib;
+/** How long a "click again to confirm" button stays armed */
+const CONFIRM_TIMEOUT = 5000;
 
-  const [needRestart, setNeedRestart] = ReactLib.useState(false);
-  const [pluginData, setPluginData] = ReactLib.useState<Record<
-    string,
-    Record<string, PluginStorageValue>
-  > | null>(null);
-  const [errorMessage, setErrorMessage] = ReactLib.useState<string | null>(
-    null,
-  );
-  const editorHostRef = ReactLib.useRef<HTMLDivElement | null>(null);
-  const editorViewRef = ReactLib.useRef<EditorView | null>(null);
-
-  ReactLib.useEffect(() => {
-    const raf = requestAnimationFrame(async () => {
-      if (!editorHostRef.current) return;
-
-      let initialDoc = `{"main": {"firstTimeInjection": false}}`;
-
-      try {
-        // Loaded dynamically so CodeMirror (which reads document.documentElement
-        // at module-eval time) never runs before the DOM is actually ready -
-        // required on Windows/WebView2 where the Tauri init script executes
-        // before document.documentElement exists.
-        const [{ basicSetup, EditorView }, { json }, { oneDark }] =
-          await Promise.all([
-            import("codemirror"),
-            import("@codemirror/lang-json"),
-            import("@codemirror/theme-one-dark"),
-          ]);
-
-        if (!editorHostRef.current) return;
-
-        editorViewRef.current = new EditorView({
-          doc: initialDoc,
-          extensions: [
-            basicSetup,
-            json(),
-            oneDark,
-            EditorView.cspNonce.of(window.__tbg_csp_nonce ?? ""),
-            EditorView.updateListener.of((update) => {
-              if (update.docChanged) {
-                try {
-                  const pluginData = JSON.parse(update.state.doc.toString());
-
-                  if (!pluginData || typeof pluginData !== "object") {
-                    return setErrorMessage(
-                      "Invalid JSON structure. Expected an object.",
-                    );
-                  }
-
-                  if (!pluginData.data) {
-                    return setErrorMessage("Missing 'data' property in JSON.");
-                  }
-
-                  setPluginData(pluginData.data);
-                  setNeedRestart(true);
-                  setErrorMessage(null);
-                } catch (error) {
-                  console.error("Invalid JSON:", error);
-                  setErrorMessage("Invalid JSON structure.");
-                }
-              }
-            }),
-            EditorView.theme({
-              "&": { height: "100px" },
-              ".cm-scroller": { overflow: "auto" },
-            }),
-          ],
-          parent: editorHostRef.current,
-        });
-      } catch (err) {
-        console.error("Failed to initialize CodeMirror editor:", err);
-      }
-    });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      editorViewRef.current?.destroy();
-      editorViewRef.current = null;
-    };
-  }, []);
-
-  const handleSave = () => {
-    try {
-      for (const [key, value] of Object.entries(pluginData ?? {})) {
-        if (key === "main") {
-          setMainSettings(value);
-        } else {
-          setPluginSettings(key, value);
-        }
-      }
-
-      window.location.reload();
-    } catch (error) {
-      console.error("Error saving settings:", error);
-    }
-  };
-
-  /** @jsx ReactLib.createElement */
-  return (
-    <div className="tbg-modal-backdrop">
-      <div className="tbg-modal">
-        <div className="tbg-modal-header">
-          <span className="tbg-modal-title">Download Settings</span>
-          <button
-            className="tbg-modal-close"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            x
-          </button>
-        </div>
-        <h2 className="tbg-modal-subtitle">
-          Click on "Download Settings", then copy the JSON from the newly opened
-          page and paste it in the editor
-        </h2>
-        <div className="tbg-modal-body">
-          {errorMessage && (
-            <div className="tbg-error-message">
-              <strong>Error:</strong> {errorMessage}
-            </div>
-          )}
-          <div
-            ref={editorHostRef}
-            style={{
-              marginTop: "12px",
-              border: "1px solid #3c3c3c",
-              borderRadius: "4px",
-              overflow: "hidden",
-            }}
-          />
-          <button
-            className="tbg-button-primary"
-            onClick={() =>
-              window
-                .open(`${BASE_URL}/${API_VERSION}/sync/download`, "_blank")
-                ?.focus()
-            }
-          >
-            Download Settings
-          </button>
-        </div>
-        <div className="tbg-modal-footer">
-          {needRestart ? (
-            <button className="tbg-button-primary" onClick={handleSave}>
-              Restart Teams to apply changes
-            </button>
-          ) : (
-            <button className="tbg-button-secondary" onClick={onClose}>
-              Close
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export default function Sync({ ReactLib }: { ReactLib: typeof React }) {
   void ReactLib;
-  const [showDownloadModal, setShowDownloadModal] = ReactLib.useState(false);
+  const [connected, setConnected] = ReactLib.useState(isConnected());
+  const [pairing, setPairing] = ReactLib.useState<PairingStart | null>(null);
+  const [busy, setBusy] = ReactLib.useState<Busy>(null);
+  const [confirm, setConfirm] = ReactLib.useState<Confirm>(null);
+  const pairingAbort = ReactLib.useRef<AbortController | null>(null);
+  const fileInput = ReactLib.useRef<HTMLInputElement | null>(null);
 
-  const handleUploadSettings = async () => {
-    const confirm = window.confirm(
-      "Uploading settings will overwrite any existing settings in the cloud with your current local settings. Are you sure you want to proceed?",
+  const sessionExpired = () => {
+    setConnected(false);
+    notify.warning(
+      "Sync session expired",
+      "Connect again to keep syncing your settings.",
+      { dedupeKey: "sync-expired" },
     );
-
-    if (!confirm) return;
-
-    const allSettings = await getAllPluginSettings();
-
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = `${BASE_URL}/${API_VERSION}/sync/upload`;
-    form.target = "_blank";
-
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "data";
-    input.value = JSON.stringify(allSettings);
-
-    form.appendChild(input);
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
   };
+
+  const handleError = (title: string, error: unknown) => {
+    if (error instanceof NotConnectedError) return sessionExpired();
+    console.error(`[Sync] ${title}:`, error);
+    notify.error(title, errorText(error), { dedupeKey: `sync-error:${title}` });
+  };
+
+  // Check the token when the section is opened, stop the login on close
+  ReactLib.useEffect(() => {
+    if (isConnected()) {
+      checkConnection().then((ok) => {
+        if (!ok) sessionExpired();
+      });
+    }
+    return () => pairingAbort.current?.abort();
+  }, []);
+
+  // Disarm a confirmation after a few seconds
+  ReactLib.useEffect(() => {
+    if (!confirm) return;
+    const timer = setTimeout(() => setConfirm(null), CONFIRM_TIMEOUT);
+    return () => clearTimeout(timer);
+  }, [confirm]);
+
+  const handleConnect = async () => {
+    // Opened right away, while the click still allows popups, and navigated
+    // once the pairing exists
+    const tab = window.open("about:blank", "_blank");
+    const controller = new AbortController();
+    pairingAbort.current = controller;
+
+    try {
+      const started = await startPairing();
+      setPairing(started);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = getVerificationUrl(started);
+      }
+
+      const ok = await waitForPairing(started, controller.signal);
+      if (ok) {
+        setConnected(true);
+        notify.success(
+          "Connected",
+          "You can now upload and download your settings.",
+        );
+      } else if (!controller.signal.aborted) {
+        notify.warning(
+          "Login not confirmed",
+          "The login was not confirmed in time. Try again.",
+        );
+      }
+    } catch (error) {
+      tab?.close();
+      handleError("Couldn't connect", error);
+    } finally {
+      setPairing(null);
+      if (pairingAbort.current === controller) pairingAbort.current = null;
+    }
+  };
+
+  const handleCancelPairing = () => {
+    pairingAbort.current?.abort();
+    setPairing(null);
+  };
+
+  const handleDisconnect = () => {
+    disconnect();
+    setConnected(false);
+    setConfirm(null);
+    notify.info("Disconnected", "Your settings stay on this device.");
+  };
+
+  const handleUpload = async () => {
+    if (confirm !== "upload") return setConfirm("upload");
+    setConfirm(null);
+    setBusy("upload");
+    try {
+      await uploadSettings(await getSettingsData());
+      notify.success(
+        "Settings uploaded",
+        "Your settings are saved in your sync account.",
+      );
+    } catch (error) {
+      handleError("Upload failed", error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (confirm !== "download") return setConfirm("download");
+    setConfirm(null);
+    setBusy("download");
+    try {
+      const response = (await downloadSettings()) as { data?: unknown };
+      const remote = response?.data;
+      if (
+        !remote ||
+        (typeof remote === "object" && Object.keys(remote).length === 0)
+      ) {
+        notify.info(
+          "Nothing to download yet",
+          "Your sync account has no settings. Upload them from the device that has them first.",
+        );
+        return;
+      }
+      await applySettings(parseSettings(response));
+      notifyRestartNeeded(
+        "Settings downloaded",
+        "Restart Teams to apply the settings from your sync account.",
+      );
+    } catch (error) {
+      handleError("Download failed", error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleExport = async () => {
+    setBusy("export");
+    try {
+      const snapshot = await buildSnapshot(TBAG_VERSION);
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: "application/json",
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `tbag-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      notify.success(
+        "Settings exported",
+        "Keep this file to restore your settings later.",
+      );
+    } catch (error) {
+      handleError("Export failed", error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow importing the same file again
+    if (!file) return;
+
+    setBusy("import");
+    try {
+      await applySettings(parseSettings(await file.text()));
+      notifyRestartNeeded(
+        "Settings imported",
+        "Restart Teams to apply the imported settings.",
+      );
+    } catch (error) {
+      if (error instanceof SnapshotError) {
+        notify.error("Import failed", error.message);
+      } else {
+        handleError("Import failed", error);
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const isBusy = busy !== null;
 
   /** @jsx ReactLib.createElement */
   return (
-    <div>
-      <div className="tbg-container">
-        <div className="tbg-default-display-flex">
-          {createIcon(syncSVGURL, ReactLib.createElement)}
-          <span>Sync</span>
-        </div>
-        <div className="tbg-plugin-container">
-          <button
-            className="tbg-button-primary"
-            onClick={() =>
-              window
-                .open(`${BASE_URL}/${API_VERSION}/auth/discord`, "_blank")
-                ?.focus()
-            }
-          >
-            Login with Discord
-          </button>
-          <button
-            className="tbg-button-secondary"
-            onClick={() =>
-              window
-                .open(`${BASE_URL}/${API_VERSION}/isLoggedIn`, "_blank")
-                ?.focus()
-            }
-          >
-            Test Login
-          </button>
-        </div>
-        <div className="tbg-plugin-container">
-          <button className="tbg-button-primary" onClick={handleUploadSettings}>
-            Upload Settings
-          </button>
-          <button
-            className="tbg-button-secondary"
-            onClick={() => setShowDownloadModal(true)}
-          >
-            Open Download Settings Modal
-          </button>
-        </div>
-        <span className="tbg-setting-restart">
-          If you've any question on how the syncing works, please refer to the{" "}
-          <a
-            href="https://docs.teamsbutactuallygood.dev/faq"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ textDecoration: "underline", color: "inherit" }}
-          >
-            documentation
-          </a>
-          .
-        </span>
+    <div className="tbg-container">
+      <div className="tbg-default-display-flex">
+        {createIcon(syncSVGURL, ReactLib.createElement)}
+        <span>Sync</span>
       </div>
-      {showDownloadModal && (
-        <DownloadModal
-          ReactLib={ReactLib}
-          onClose={() => setShowDownloadModal(false)}
-        />
+
+      {pairing ? (
+        <div className="tbg-sync-block">
+          <p className="tbg-sync-text">
+            Log in with Discord in the tab that just opened, then confirm. The
+            page should show this code:
+          </p>
+          <div className="tbg-sync-code">{pairing.userCode}</div>
+          <p className="tbg-sync-text tbg-sync-muted">
+            Waiting for confirmation…
+          </p>
+          <div className="tbg-plugin-container">
+            <button
+              className="tbg-button-primary"
+              onClick={() =>
+                window.open(getVerificationUrl(pairing), "_blank")?.focus()
+              }
+            >
+              Open the login page
+            </button>
+            <button
+              className="tbg-button-secondary"
+              onClick={handleCancelPairing}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : connected ? (
+        <div className="tbg-sync-block">
+          <p className="tbg-sync-text">
+            Connected to your sync account. Upload your settings here, then
+            download them on your other browsers and devices.
+          </p>
+          <div className="tbg-plugin-container">
+            <button
+              className={
+                confirm === "upload"
+                  ? "tbg-button-primary tbg-button-confirm"
+                  : "tbg-button-primary"
+              }
+              disabled={isBusy}
+              onClick={handleUpload}
+            >
+              {busy === "upload"
+                ? "Uploading…"
+                : confirm === "upload"
+                  ? "Replace the cloud settings?"
+                  : "Upload settings"}
+            </button>
+            <button
+              className={
+                confirm === "download"
+                  ? "tbg-button-secondary tbg-button-confirm"
+                  : "tbg-button-secondary"
+              }
+              disabled={isBusy}
+              onClick={handleDownload}
+            >
+              {busy === "download"
+                ? "Downloading…"
+                : confirm === "download"
+                  ? "Replace the settings here?"
+                  : "Download settings"}
+            </button>
+            <button
+              className="tbg-button-secondary"
+              disabled={isBusy}
+              onClick={handleDisconnect}
+            >
+              Disconnect
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="tbg-sync-block">
+          <p className="tbg-sync-text">
+            Sync your settings between browsers and devices with your Discord
+            account.
+          </p>
+          <div className="tbg-plugin-container">
+            <button className="tbg-button-primary" onClick={handleConnect}>
+              Connect with Discord
+            </button>
+          </div>
+        </div>
       )}
+
+      <div className="tbg-sync-block">
+        <p className="tbg-sync-text">
+          Or keep a backup file, no account needed.
+        </p>
+        <div className="tbg-plugin-container">
+          <button
+            className="tbg-button-secondary"
+            disabled={isBusy}
+            onClick={handleExport}
+          >
+            Export to a file
+          </button>
+          <button
+            className="tbg-button-secondary"
+            disabled={isBusy}
+            onClick={() => fileInput.current?.click()}
+          >
+            {busy === "import" ? "Importing…" : "Import from a file"}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={handleImportFile}
+          />
+        </div>
+      </div>
+
+      <span className="tbg-setting-restart">
+        Questions about syncing? See the{" "}
+        <a
+          href={`${DOCS_URL}/faq`}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "underline", color: "inherit" }}
+        >
+          documentation
+        </a>
+        .
+      </span>
     </div>
   );
 }

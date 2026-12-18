@@ -103,22 +103,26 @@ export async function openBugReport(problem = ""): Promise<void> {
   window.open(`${REPO_URL}/issues/new?${params}`, "_blank")?.focus();
 }
 
+/** Persistent notification with a "Restart Teams" button */
+export function notifyRestartNeeded(title: string, message: string): void {
+  notify.info(title, message, {
+    duration: 0,
+    dedupeKey: "restart-needed",
+    actions: [
+      {
+        label: "Restart Teams",
+        primary: true,
+        onClick: () => window.location.reload(),
+      },
+    ],
+  });
+}
+
 export function disablePlugin(pluginName: string): void {
   updatePluginSettings(pluginName, { enabled: false });
-  notify.info(
+  notifyRestartNeeded(
     "Plugin disabled",
     `Restart Teams to finish disabling "${pluginName}".`,
-    {
-      duration: 0,
-      dedupeKey: "restart-needed",
-      actions: [
-        {
-          label: "Restart Teams",
-          primary: true,
-          onClick: () => window.location.reload(),
-        },
-      ],
-    },
   );
 }
 

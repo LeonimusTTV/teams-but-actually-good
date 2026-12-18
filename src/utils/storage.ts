@@ -263,3 +263,40 @@ export async function initPluginSettings(
   await setPluginSettings(pluginName, defaultSettings);
   return defaultSettings;
 }
+
+/*
+ * Sync account token. Stored under its own key, outside "main" and the plugin
+ * keys, so it is never part of an export or a cloud upload.
+ */
+const AUTH_KEY = `${STORAGE_PREFIX}auth`;
+
+export function getAuthToken(): string | null {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    if (!raw) return null;
+    const { token } = JSON.parse(raw);
+    return typeof token === "string" ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    localStorage.setItem(
+      AUTH_KEY,
+      JSON.stringify({ token, connectedAt: new Date().toISOString() }),
+    );
+  } catch (error) {
+    console.error("[Storage] Error saving the sync token:", error);
+    emitStorageError("Saving the sync login", error);
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    localStorage.removeItem(AUTH_KEY);
+  } catch (error) {
+    console.error("[Storage] Error removing the sync token:", error);
+  }
+}

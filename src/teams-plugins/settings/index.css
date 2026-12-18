@@ -532,3 +532,46 @@
 .tbg-purple-color {
   color: var(--colorBrandForeground1);
 }
+/* Sync */
+.tbg-sync-block {
+  margin-top: 14px;
+}
+
+.tbg-sync-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--colorNeutralForeground2);
+}
+
+.tbg-sync-muted {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--colorNeutralForeground3);
+}
+
+.tbg-sync-code {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--tbg-lime);
+  color: var(--tbg-ink);
+  font-family: var(--tbg-font-display);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.tbg-button-confirm,
+.tbg-button-confirm:hover {
+  background: var(--tbg-orange);
+  border-color: var(--tbg-orange);
+  color: var(--tbg-ink);
+}
+
+.tbg-button-primary:disabled,
+.tbg-button-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
