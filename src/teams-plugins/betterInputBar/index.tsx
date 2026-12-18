@@ -135,17 +135,6 @@ const betterInputBar: BetterInputBarPlugin = {
         },
       ],
     },
-    {
-      find: "fluid_convert_text_to_loop_create",
-      replacement: [
-        {
-          match:
-            /(buttonProps:[\w$]+,name:(\w+),title:(\w+),onActionClick:\w+,onMouseOver:\w+\}=\w+;)/,
-          replace:
-            "$1let keepItem=$self.filterInputBarItems($2,$3);if(!keepItem){return null;}",
-        },
-      ],
-    },
   ],
 };
 
