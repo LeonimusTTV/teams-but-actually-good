@@ -24,7 +24,25 @@
         --lime: #c8f03c;
         --cobalt: #2a3cff;
         --lift: 0 1px 1px rgba(20, 20, 20, 0.08), 0 6px 14px -4px rgba(20, 20, 20, 0.28);
+        /* Ink and white printed on the vinyl stickers: same in both modes */
+        --vinyl-ink: #141414;
+        --vinyl-white: #ffffff;
         color-scheme: light;
+      }
+
+      /* Dark sticker sheet: the liner and the paper get dark, the vinyl
+         colours (cobalt, lime, orange) stay the same */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --liner: #16191c;
+          --liner-dot: #262c31;
+          --die: #4f5962;
+          --ink: #f1f3f5;
+          --ink-2: #aab3bb;
+          --paper: #23282d;
+          --lift: 0 1px 1px rgba(0, 0, 0, 0.3), 0 6px 14px -4px rgba(0, 0, 0, 0.6);
+          color-scheme: dark;
+        }
       }
 
       * {
@@ -57,7 +75,7 @@
 
       ::selection {
         background: var(--lime);
-        color: var(--ink);
+        color: var(--vinyl-ink);
       }
 
       :focus-visible {
@@ -88,10 +106,10 @@
       .brand__pill {
         display: inline-block;
         background: var(--cobalt);
-        color: var(--paper);
+        color: var(--vinyl-white);
         padding: 0.06em 0.45em 0.1em;
         border-radius: 999px;
-        border: 2px solid var(--paper);
+        border: 2px solid var(--vinyl-white);
         box-shadow: var(--lift);
         transform: rotate(-4deg);
       }
@@ -151,10 +169,12 @@
 
       .row-value.ok {
         background: var(--lime);
+        color: var(--vinyl-ink);
       }
 
       .row-value.warn {
         background: var(--orange);
+        color: var(--vinyl-ink);
       }
 
       .row-value.pending {
@@ -244,12 +264,12 @@
 
       .toggle input:checked + .slider {
         background: var(--lime);
-        box-shadow: inset 0 0 0 2px var(--ink);
+        box-shadow: inset 0 0 0 2px var(--vinyl-ink);
       }
 
       .toggle input:checked + .slider::before {
         transform: translateX(18px);
-        background: var(--ink);
+        background: var(--vinyl-ink);
       }
 
       .toggle input:focus-visible + .slider {
