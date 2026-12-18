@@ -20,6 +20,15 @@ Development setup and guides are available in the [documentation](https://docs.t
 
 Pull requests should target the `main` branch.
 
+The CI runs on every pull request. Before pushing, you can run the same checks locally:
+
+```bash
+bun run typecheck
+bun run lint
+bun test
+bun run build
+```
+
 ### PR title & commit format
 
 PR titles **must** follow the [Conventional Commits](https://www.conventionalcommits.org/) format:

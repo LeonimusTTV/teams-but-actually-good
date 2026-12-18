@@ -19,7 +19,9 @@
     "tauri:dev": "tauri dev",
     "dev": "bun run build && bun run tauri:dev",
     "release": "bun run build && bun run tauri:release",
-    "lint": "eslint src/**/*.ts"
+    "lint": "eslint 'src/**/*.{ts,tsx}'",
+    "typecheck": "bun run generate && tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "@codemirror/lang-css": "=6.3.1",
