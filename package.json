@@ -6,6 +6,7 @@
   "author": "LeonimusT",
   "scripts": {
     "generate": "bun run scripts/generate-all.ts",
+    "new-plugin": "bun run scripts/new-plugin.ts",
     "build": "bun run build:base && cp extension/manifest.chrome.json extension/manifest.json",
     "build:firefox": "bun run build:base && cp extension/manifest.firefox.json extension/manifest.json",
     "build:ext": "bun run build && cd extension && zip -r ../dist/extension-chrome.zip . --exclude '*.chrome.json' --exclude '*.firefox.json' --exclude '*.safari.json'",

@@ -41,7 +41,7 @@ interface SettingsPluginType extends Plugin {
 const settingsPlugin: SettingsPluginType = {
   name: "Settings",
   description: "Adds custom settings tabs to Teams settings panel",
-  enableByDefault: true,
+  required: true,
   author: Devs.LeonimusT,
   settingsDef: {
     enableThemes: {
@@ -162,7 +162,7 @@ const settingsPlugin: SettingsPluginType = {
                       <div
                         className={
                           "tbg-switch" +
-                          (plugin.enableByDefault ? " tbg-switch-disabled" : "")
+                          (plugin.required ? " tbg-switch-disabled" : "")
                         }
                         role="switch"
                         tabIndex={0}
@@ -170,7 +170,7 @@ const settingsPlugin: SettingsPluginType = {
                           pluginRegistry[plugin.name]?.enable === true,
                         )}
                         onClick={(e: React.MouseEvent<HTMLDivElement>) => {
-                          if (plugin.enableByDefault) {
+                          if (plugin.required) {
                             return;
                           }
                           const target = e.currentTarget;

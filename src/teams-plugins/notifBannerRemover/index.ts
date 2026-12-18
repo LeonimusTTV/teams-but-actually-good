@@ -1,7 +1,7 @@
 import { Devs } from "../../data/devs";
-import { Plugin } from "../../interface";
+import { definePlugin } from "../../interface";
 
-const notifBannerRemover: Plugin = {
+const notifBannerRemover = definePlugin({
   name: "NotificationBannerRemover",
   description: "Simply removes that annoying notification banner.",
   author: Devs.LeonimusT,
@@ -14,6 +14,6 @@ const notifBannerRemover: Plugin = {
       },
     },
   ],
-};
+});
 
 export default notifBannerRemover;

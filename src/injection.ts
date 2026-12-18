@@ -402,7 +402,11 @@ function runPatchedFactory(
   }
 }
 
-new MutationObserver(() => {
+// Teams mutates the DOM constantly: batch mutations and call the plugins
+// at most once per frame instead of once per mutation.
+let changeObservedScheduled = false;
+function runOnChangeObserved() {
+  changeObservedScheduled = false;
   Object.values(pluginRegistry).forEach((plugin) => {
     if (typeof plugin.onChangeObserved === "function" && plugin.enable) {
       try {
@@ -412,6 +416,12 @@ new MutationObserver(() => {
       }
     }
   });
+}
+
+new MutationObserver(() => {
+  if (changeObservedScheduled) return;
+  changeObservedScheduled = true;
+  requestAnimationFrame(runOnChangeObserved);
 }).observe(document, {
   childList: true,
   subtree: true,
