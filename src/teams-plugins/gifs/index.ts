@@ -1,6 +1,7 @@
 import { Devs } from "../../data/devs";
 import { Plugin } from "../../interface";
 import { KiplyGifResponse } from "../../types/types";
+import { reportPluginError } from "../../utils/plugin-health";
 
 const TEAMS_IMAGE_URL_FIELD_NAMES = [
   "image",
@@ -124,6 +125,9 @@ async function fetchKiply(search: string): Promise<void> {
         method: "GET",
       },
     );
+    if (!response.ok) {
+      throw new Error(`GIF search returned HTTP ${response.status}`);
+    }
     const data = await response.json();
     kiplyCache.set(search, data);
 
@@ -135,7 +139,11 @@ async function fetchKiply(search: string): Promise<void> {
       plugin?.setUpdateUnifiedGifPicker?.((n: number) => n + 1);
     }, 0);
   } catch (err) {
-    console.error("[BetterGifs] fetch failed:", err);
+    reportPluginError("BetterGifs", "GIF search", err, {
+      title: "Couldn't load GIFs",
+      message:
+        "The GIF search failed. Check your internet connection and try again.",
+    });
   }
 }
 

@@ -1,5 +1,5 @@
 import { Devs } from "../../data/devs";
-import { Plugin } from "../../interface";
+import { definePlugin } from "../../interface";
 
 function simulateActivity() {
   // Move the mouse slightly each time so Teams' idle detection sees continuous movement
@@ -23,12 +23,12 @@ function keepUserOnline() {
   setInterval(simulateActivity, 30_000);
 }
 
-const status: Plugin = {
+const status = definePlugin({
   name: "NeverGoIdle",
   description: "Always show that you're online.",
   author: Devs.LeonimusT,
   patches: [],
   mainEntry: keepUserOnline,
-};
+});
 
 export default status;

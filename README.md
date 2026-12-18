@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-lockup-dark.svg" />
+  <img alt="Teams but (actually) good" src="assets/logo-lockup.svg" height="64" />
+</picture>
+
 # Teams But (actually) Good - The Vencord for Teams
 
 ![GitHub Tag](https://img.shields.io/github/v/tag/LeonimusTTV/teams-but-actually-good?style=for-the-badge&logo=github&logoColor=white&label=&color=1d2021&labelColor=282828)
@@ -41,7 +46,7 @@ Thanks a lot to [Vencord](https://github.com/Vendicated/Vencord) which gave me t
 
 ## Logo
 
-The logo was AI-generated. Contributions of an original logo are welcome!
+The "(a)" sticker is an original logo that matches the [website](https://teamsbutactuallygood.dev): the "(actually)" pill boiled down to a cobalt vinyl sticker peeling off its sheet. Files live in [`assets/`](assets): `logo.svg` (mark), `logo-lockup.svg` / `logo-lockup-dark.svg` (mark + name, for light and dark backgrounds) and `logo-app.png` (macOS app tile).
 
 ## Information
 

@@ -279,7 +279,12 @@ pub fn run() {
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.eval(r#"
                                     (async () => {
-                                        try { localStorage.clear(); } catch(e) {}
+                                        // Keep the TBAG settings, they live in Teams' localStorage
+                                        try {
+                                            Object.keys(localStorage)
+                                                .filter(k => !k.startsWith('teams-but-good:'))
+                                                .forEach(k => localStorage.removeItem(k));
+                                        } catch(e) {}
                                         try { sessionStorage.clear(); } catch(e) {}
                                         try {
                                             const regs = await navigator.serviceWorker.getRegistrations();

@@ -8,6 +8,28 @@ const STORAGE_PREFIX = "teams-but-good:";
 const MAIN_SETTINGS_KEY = `${STORAGE_PREFIX}main`;
 const PLUGIN_SETTINGS_PREFIX = `${STORAGE_PREFIX}plugin:`;
 
+type StorageErrorListener = (operation: string, error: unknown) => void;
+const storageErrorListeners = new Set<StorageErrorListener>();
+
+/**
+ * Called when writing settings fails (storage full, blocked...).
+ * Kept as a listener so this module does not depend on the UI.
+ */
+export function onStorageError(listener: StorageErrorListener): () => void {
+  storageErrorListeners.add(listener);
+  return () => storageErrorListeners.delete(listener);
+}
+
+function emitStorageError(operation: string, error: unknown) {
+  for (const listener of storageErrorListeners) {
+    try {
+      listener(operation, error);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
 export async function getMainSetting(key: string): Promise<string | null> {
   try {
     const mainSettings = localStorage.getItem(MAIN_SETTINGS_KEY);
@@ -33,6 +55,7 @@ export async function setMainSetting(
     localStorage.setItem(MAIN_SETTINGS_KEY, JSON.stringify(settings));
   } catch (error) {
     console.error("[Storage] Error setting main setting:", error);
+    emitStorageError(`Saving "${key}"`, error);
   }
 }
 
@@ -44,6 +67,7 @@ export async function setMainSettings(
     localStorage.setItem(key, JSON.stringify(settings));
   } catch (error) {
     console.error(`[Storage] Error setting main settings:`, error);
+    emitStorageError("Saving the main settings", error);
   }
 }
 
@@ -88,6 +112,7 @@ export async function setPluginSettings(
     localStorage.setItem(key, JSON.stringify(settings));
   } catch (error) {
     console.error(`[Storage] Error setting settings for ${pluginName}:`, error);
+    emitStorageError(`Saving the settings of ${pluginName}`, error);
   }
 }
 
@@ -237,4 +262,41 @@ export async function initPluginSettings(
 
   await setPluginSettings(pluginName, defaultSettings);
   return defaultSettings;
+}
+
+/*
+ * Sync account token. Stored under its own key, outside "main" and the plugin
+ * keys, so it is never part of an export or a cloud upload.
+ */
+const AUTH_KEY = `${STORAGE_PREFIX}auth`;
+
+export function getAuthToken(): string | null {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    if (!raw) return null;
+    const { token } = JSON.parse(raw);
+    return typeof token === "string" ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    localStorage.setItem(
+      AUTH_KEY,
+      JSON.stringify({ token, connectedAt: new Date().toISOString() }),
+    );
+  } catch (error) {
+    console.error("[Storage] Error saving the sync token:", error);
+    emitStorageError("Saving the sync login", error);
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    localStorage.removeItem(AUTH_KEY);
+  } catch (error) {
+    console.error("[Storage] Error removing the sync token:", error);
+  }
 }

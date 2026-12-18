@@ -11,9 +11,22 @@ import { OptionType } from "../../types/types";
 import Themes from "./themes";
 import Testing from "./testing";
 import Sync from "./sync";
+import Diagnostics from "./diagnostics";
 import createIcon from "../../utils/icon";
+import { injectBrandStyles } from "../../styles/brand";
+import { TBAG_VERSION } from "../../utils/plugin-health";
 
+injectBrandStyles();
 injectStyles(styles, "teams-but-good-settings");
+
+function matchesSearch(plugin: Plugin, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    plugin.name.toLowerCase().includes(q) ||
+    (plugin.description ?? "").toLowerCase().includes(q)
+  );
+}
 
 type TabElement = {
   key: string | null;
@@ -41,7 +54,7 @@ interface SettingsPluginType extends Plugin {
 const settingsPlugin: SettingsPluginType = {
   name: "Settings",
   description: "Adds custom settings tabs to Teams settings panel",
-  enableByDefault: true,
+  required: true,
   author: Devs.LeonimusT,
   settingsDef: {
     enableThemes: {
@@ -117,6 +130,10 @@ const settingsPlugin: SettingsPluginType = {
     const [activePlugin, setActivePlugin] = ReactLib.useState<Plugin | null>(
       null,
     );
+    const [search, setSearch] = ReactLib.useState("");
+    const visiblePlugins = Object.values(pluginRegistry).filter((plugin) =>
+      matchesSearch(plugin, search),
+    );
     function handleCheckboxChange(checked: boolean, pluginName: string) {
       setNeedRestart(true);
       updatePluginSettings(pluginName, {
@@ -127,14 +144,35 @@ const settingsPlugin: SettingsPluginType = {
     /** @jsx ReactLib.createElement */
     return (
       <div>
+        <div className="tbg-settings-hero">
+          <span className="tbg-brand-title">Teams but</span>
+          <span className="tbg-brand-pill">(actually)</span>
+          <span className="tbg-brand-title">good</span>
+          <span className="tbg-settings-version">v{TBAG_VERSION}</span>
+        </div>
         <div className="tbg-container">
-          <div className="tbg-default-display-flex">
-            {createIcon(cogwheelUrl, ReactLib.createElement)}
-            <span>Plugins</span>
+          <div className="tbg-section-header">
+            <div className="tbg-default-display-flex">
+              {createIcon(cogwheelUrl, ReactLib.createElement)}
+              <span>Plugins</span>
+            </div>
+            <input
+              className="tbg-input tbg-plugin-search"
+              type="search"
+              placeholder="Search plugins"
+              aria-label="Search plugins"
+              value={search}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setSearch(e.target.value)
+              }
+            />
           </div>
+          {visiblePlugins.length === 0 && (
+            <p className="tbg-empty-state">No plugin matches "{search}".</p>
+          )}
           <div className="tbg-plugin-container">
-            {Object.values(pluginRegistry).flatMap((plugin) => (
-              <div className="tbg-plugins-grid">
+            {visiblePlugins.map((plugin) => (
+              <div className="tbg-plugins-grid" key={plugin.name}>
                 <div className="tbg-box-basic">
                   <div className="tbg-plugin-header">
                     <span className="tbg-plugin-name">{plugin.name}</span>
@@ -162,7 +200,7 @@ const settingsPlugin: SettingsPluginType = {
                       <div
                         className={
                           "tbg-switch" +
-                          (plugin.enableByDefault ? " tbg-switch-disabled" : "")
+                          (plugin.required ? " tbg-switch-disabled" : "")
                         }
                         role="switch"
                         tabIndex={0}
@@ -170,7 +208,7 @@ const settingsPlugin: SettingsPluginType = {
                           pluginRegistry[plugin.name]?.enable === true,
                         )}
                         onClick={(e: React.MouseEvent<HTMLDivElement>) => {
-                          if (plugin.enableByDefault) {
+                          if (plugin.required) {
                             return;
                           }
                           const target = e.currentTarget;
@@ -244,6 +282,7 @@ const settingsPlugin: SettingsPluginType = {
           pluginRegistry[settingsPlugin.name].settings?.enableThemes,
         ) && <Themes ReactLib={ReactLib} />}
         <Sync ReactLib={ReactLib} />
+        <Diagnostics ReactLib={ReactLib} />
         {Boolean(
           pluginRegistry[settingsPlugin.name]?.settings &&
           typeof pluginRegistry[settingsPlugin.name].settings?.enableTesting ===

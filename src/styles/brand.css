@@ -1,0 +1,42 @@
+/*
+ * Teams but (actually) good brand tokens, same as the popup and the website.
+ * Surfaces and text keep Teams' Fluent variables so dark mode and custom
+ * themes keep working: the brand is only used for accents.
+ * Cobalt is only used as a fill (with white text), never as text colour,
+ * because it is not readable on dark backgrounds.
+ */
+:root {
+  --tbg-cobalt: #2a3cff;
+  --tbg-cobalt-hover: #1f2fd6;
+  --tbg-lime: #c8f03c;
+  --tbg-orange: #ff5a1f;
+  --tbg-red: var(--colorPaletteRedBackground3, #d13438);
+  --tbg-ink: #141414;
+  --tbg-paper: #ffffff;
+  --tbg-font-display: "TBAG Archivo", var(--fontFamilyBase, "Segoe UI"),
+    system-ui, sans-serif;
+  --tbg-lift: 0 1px 1px rgba(20, 20, 20, 0.08),
+    0 6px 14px -4px rgba(20, 20, 20, 0.28);
+}
+
+/* The "(actually)" pill from the logo */
+.tbg-brand-pill {
+  display: inline-block;
+  background: var(--tbg-cobalt);
+  color: var(--tbg-paper);
+  font-family: var(--tbg-font-display);
+  font-weight: 800;
+  padding: 0.06em 0.45em 0.1em;
+  border-radius: 999px;
+  border: 2px solid var(--tbg-paper);
+  box-shadow: var(--tbg-lift);
+  transform: rotate(-4deg);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tbg-brand-title {
+  font-family: var(--tbg-font-display);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}

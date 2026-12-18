@@ -10,15 +10,24 @@ import {
 import PluginLoader from "./utils/plugin-loader";
 import ThemeLoader from "./utils/theme-loader";
 import { themeManager } from "./utils/themes";
-import { injectNotificationModal } from "./utils/notifications";
-import { injectStyles } from "./utils/styles";
-import notificationStyles from "./styles/notifications.css";
+import { notify } from "./utils/notifications";
 import { getMainSetting, setMainSetting } from "./utils/storage";
 import { isSupportedTeamsHostname } from "./utils/teams-hostnames";
+import { applyPatches } from "./utils/patcher";
+import {
+  DOCS_URL,
+  REPO_URL,
+  TBAG_VERSION,
+  reportPluginError,
+  startPluginHealthMonitor,
+} from "./utils/plugin-health";
 
 document.documentElement?.setAttribute("data-tbg-injection", "booting");
 
 easyLogger("info", "Booting up...");
+
+// Before plugins and patches, so no failure is missed
+startPluginHealthMonitor();
 
 ThemeLoader().then((success) => {
   if (success) {
@@ -293,88 +302,14 @@ function proxyModuleFactory(
 }
 
 /**
- * Load plugins
- *
- * @param {PropertyKey} moduleId
- * @param {AnyModuleFactory} originalFactory
- * @return {*}  {PatchedModuleFactory}
+ * Evaluates patched module code. CSP blocks eval(), so the code is injected
+ * as a script element carrying Teams' nonce and our Trusted Types policy.
  */
-function patchFactory(
-  moduleId: PropertyKey,
-  originalFactory: AnyModuleFactory,
-): PatchedModuleFactory {
-  const originalFactoryCode = String(originalFactory);
-  const isArrowFunction = originalFactoryCode.startsWith("(");
-
-  // Prepend "0," to make it a valid expression for eval
-  let code =
-    "0," +
-    (!isArrowFunction ? "function" : "") +
-    originalFactoryCode.slice(originalFactoryCode.indexOf("("));
-  let patchedFactory = originalFactory;
-  let wasPatched = false;
-
-  // Gather all patches from registered plugins
-  const allPatches = Object.values(pluginRegistry).flatMap((plugin) =>
-    plugin.patches && plugin.enable !== false ? plugin.patches : [],
-  );
-
-  for (const patch of allPatches) {
-    const moduleMatches =
-      typeof patch.find === "string"
-        ? code.includes(patch.find)
-        : (patch.find.global && (patch.find.lastIndex = 0),
-          patch.find.test(code));
-
-    if (!moduleMatches) {
-      continue;
-    }
-
-    const patchPlugin = patch.plugin;
-    easyLogger(
-      "info",
-      `Module ${String(moduleId)} matches patch from ${patchPlugin}: ${patch.find}`,
-    );
-
-    // Handle both single replacement and array of replacements
-    const replacements = Array.isArray(patch.replacement)
-      ? patch.replacement
-      : [patch.replacement];
-
-    for (const replacement of replacements) {
-      const lastCode = code;
-
-      try {
-        if (typeof replacement.match !== "string" && replacement.match.global) {
-          replacement.match.lastIndex = 0;
-        }
-
-        // Replace $self with plugin reference if patch has a plugin name
-        let replaceString = replacement.replace;
-        if (patchPlugin) {
-          replaceString = replaceString.replace(
-            /\$self/g,
-            `window.__TEAMS_PLUGINS__["${patchPlugin}"]`,
-          );
-        }
-
-        const newCode = code.replace(replacement.match, replaceString);
-
-        if (newCode === code) {
-          easyLogger(
-            "warn",
-            `Patch from ${patchPlugin || "unknown"} had no effect on module ${String(moduleId)}, replacement match: ${replacement.match}, replacement string: ${JSON.stringify(replaceString)}`,
-          );
-          continue;
-        }
-
-        code = newCode;
-
-        // CSP blocks eval(), so we inject as a script element instead
-        const globalVarName = `__TEAMS_PATCHED_${String(moduleId).replace(/[^a-zA-Z0-9]/g, "_")}__`;
-        // Wrap in parens to ensure correct operator precedence: (0,function) assigns the function, not 0
-        const errorVarName = `${globalVarName}_ERROR`;
-        const patchedSource = `
+function evaluateFactory(code: string, moduleId: PropertyKey): AnyModuleFactory {
+  const globalVarName = `__TEAMS_PATCHED_${String(moduleId).replace(/[^a-zA-Z0-9]/g, "_")}__`;
+  const errorVarName = `${globalVarName}_ERROR`;
+  // Wrap in parens to ensure correct operator precedence: (0,function) assigns the function, not 0
+  const patchedSource = `
 try {
   window.${globalVarName} = (${code});
 } catch (e) {
@@ -383,66 +318,66 @@ try {
 }
 //# sourceURL=webpack-module-${String(moduleId)}-patched`;
 
-        // Inject the patched code as a script element to bypass CSP eval restriction
-        const script = document.createElement("script");
+  const script = document.createElement("script");
 
-        // Get CSP nonce (required for inline scripts)
-        const nonce = getCspNonce();
-        if (nonce) {
-          script.nonce = nonce;
-        }
-
-        // Use Trusted Types policy if available
-        if (stolenPolicy) {
-          script.textContent = stolenPolicy.createScript(
-            patchedSource,
-          ) as unknown as string;
-        } else {
-          script.textContent = patchedSource;
-        }
-
-        document.head.appendChild(script);
-        document.head.removeChild(script); // Clean up immediately
-
-        // Check if there was an execution error
-        if ((window as any)[errorVarName]) {
-          const execError = (window as any)[errorVarName];
-          delete (window as any)[errorVarName];
-          throw new Error(
-            `Script execution failed: ${execError.message || execError}`,
-          );
-        }
-
-        // Retrieve the patched factory from the global variable
-        patchedFactory = (window as any)[globalVarName];
-        delete (window as any)[globalVarName]; // Clean up global
-
-        easyLogger(
-          "info",
-          `✓ Successfully patched module ${String(moduleId)} with ${patchPlugin || "patch"}`,
-        );
-
-        wasPatched = true;
-      } catch (error) {
-        easyLogger(
-          "error",
-          `Failed to apply patch from ${patchPlugin || "unknown"} to module ${String(moduleId)}:`,
-          error as string,
-        );
-        code = lastCode;
-        patchedFactory = originalFactory;
-      }
-    }
+  // Get CSP nonce (required for inline scripts)
+  const nonce = getCspNonce();
+  if (nonce) {
+    script.nonce = nonce;
   }
 
+  // Use Trusted Types policy if available
+  script.textContent = stolenPolicy
+    ? (stolenPolicy.createScript(patchedSource) as unknown as string)
+    : patchedSource;
+
+  document.head.appendChild(script);
+  document.head.removeChild(script); // Clean up immediately
+
+  const win = window as unknown as Record<string, unknown>;
+  const execError = win[errorVarName] as { message?: string } | undefined;
+  const factory = win[globalVarName] as AnyModuleFactory | undefined;
+  delete win[errorVarName];
+  delete win[globalVarName];
+
+  if (execError) {
+    throw new Error(
+      `Script execution failed: ${execError.message || String(execError)}`,
+    );
+  }
+  if (typeof factory !== "function") {
+    // Happens when the script was blocked (CSP) or never ran
+    throw new Error("Patched script did not produce a factory");
+  }
+  return factory;
+}
+
+/**
+ * Apply the patches of every enabled plugin to a module factory
+ */
+function patchFactory(
+  moduleId: PropertyKey,
+  originalFactory: AnyModuleFactory,
+): PatchedModuleFactory {
+  const allPatches = Object.values(pluginRegistry).flatMap((plugin) =>
+    plugin.patches && plugin.enable !== false ? plugin.patches : [],
+  );
+
+  const { factory, wasPatched } = applyPatches(
+    moduleId,
+    originalFactory,
+    allPatches,
+    evaluateFactory,
+  );
+
   // Mark the factory as patched
-  (patchedFactory as any)[SYM_ORIGINAL_FACTORY] = originalFactory;
+  (factory as PatchedModuleFactory)[SYM_ORIGINAL_FACTORY] = originalFactory;
 
   if (wasPatched) {
     patchedModules.add(moduleId);
   }
 
-  return patchedFactory as PatchedModuleFactory;
+  return factory as PatchedModuleFactory;
 }
 
 function runPatchedFactory(
@@ -475,7 +410,11 @@ function runPatchedFactory(
   }
 }
 
-new MutationObserver(() => {
+// Teams mutates the DOM constantly: batch mutations and call the plugins
+// at most once per frame instead of once per mutation.
+let changeObservedScheduled = false;
+function runOnChangeObserved() {
+  changeObservedScheduled = false;
   Object.values(pluginRegistry).forEach((plugin) => {
     if (typeof plugin.onChangeObserved === "function" && plugin.enable) {
       try {
@@ -485,6 +424,12 @@ new MutationObserver(() => {
       }
     }
   });
+}
+
+new MutationObserver(() => {
+  if (changeObservedScheduled) return;
+  changeObservedScheduled = true;
+  requestAnimationFrame(runOnChangeObserved);
 }).observe(document, {
   childList: true,
   subtree: true,
@@ -500,41 +445,74 @@ window.addEventListener("DOMContentLoaded", () => {
   Object.values(pluginRegistry).forEach((plugin) => {
     if (typeof plugin.mainEntry === "function" && plugin.enable) {
       try {
-        plugin.mainEntry();
+        // Some main entries are async: catch their rejections too
+        const result: unknown = plugin.mainEntry();
+        if (result instanceof Promise) {
+          result.catch((error) =>
+            reportPluginError(plugin.name || "unknown", "Startup", error),
+          );
+        }
         easyLogger(
           "info",
           `Executed main entry of plugin ${plugin.name || "unknown"}`,
         );
       } catch (error) {
-        easyLogger(
-          "error",
-          `Error executing main entry of plugin ${plugin.name || "unknown"}:`,
-          error as string,
-        );
+        reportPluginError(plugin.name || "unknown", "Startup", error);
       }
     }
   });
 
-  // Inject stylle / other stuff
-  injectStyles(notificationStyles, "tbg-notification-styles");
   themeManager();
-  /*injectNotificationModal(
-    "TeamsPatcher Injection Complete",
-    "All systems go!",
-    { duration: 30000, appName: "Test name" },
-  );*/
-
-  getMainSetting("firstTimeInjection").then((value) => {
-    if (value === null) {
-      injectNotificationModal(
-        "Welcome to Teams but (actually) good!",
-        "It looks like this is your first time using the extension. Feel free to explore the settings and customize your experience. Join our Discord for support and updates!",
-        { duration: 20000 },
-      );
-      setMainSetting("firstTimeInjection", false);
-    }
-  });
+  showWelcomeOrWhatsNew();
 
   document.documentElement?.setAttribute("data-tbg-injection", "ready");
   easyLogger("info", "TypeScript Injection Successful!");
 });
+
+/**
+ * First install: welcome message. After an update: link to the release notes.
+ */
+async function showWelcomeOrWhatsNew() {
+  const firstTime = (await getMainSetting("firstTimeInjection")) === null;
+  const lastSeenVersion = await getMainSetting("lastSeenVersion");
+
+  if (firstTime) {
+    notify.info(
+      "Welcome to Teams but (actually) good!",
+      "Open the Teams settings to explore the plugins and themes. Need help? Have a look at the documentation.",
+      {
+        duration: 20000,
+        actions: [
+          {
+            label: "Open the documentation",
+            primary: true,
+            onClick: () => window.open(DOCS_URL, "_blank")?.focus(),
+          },
+        ],
+      },
+    );
+    await setMainSetting("firstTimeInjection", false);
+  } else if (lastSeenVersion !== TBAG_VERSION) {
+    notify.success(
+      `Updated to v${TBAG_VERSION}`,
+      "Teams but (actually) good was updated. See what changed in this version.",
+      {
+        duration: 15000,
+        actions: [
+          {
+            label: "What's new",
+            primary: true,
+            onClick: () =>
+              window
+                .open(`${REPO_URL}/releases/tag/v${TBAG_VERSION}`, "_blank")
+                ?.focus(),
+          },
+        ],
+      },
+    );
+  }
+
+  if (lastSeenVersion !== TBAG_VERSION) {
+    await setMainSetting("lastSeenVersion", TBAG_VERSION);
+  }
+}

@@ -5,9 +5,17 @@
 }
 
 :root {
-    color-scheme: light dark;
+    /* Same sticker-sheet tokens as teamsbutactuallygood.dev */
+    color-scheme: light;
 
     --spacing: 20px;
+    --liner: #e3e8ec;
+    --liner-dot: #ccd4db;
+    --ink: #141414;
+    --ink-2: #3c434a;
+    --orange: #ff5a1f;
+    --cobalt: #2a3cff;
+    --lift: 0 1px 1px rgba(20, 20, 20, 0.08), 0 6px 14px -4px rgba(20, 20, 20, 0.28);
 }
 
 html {
@@ -26,6 +34,20 @@ body {
 
     font: -apple-system-short-body;
     text-align: center;
+    color: var(--ink);
+    background-color: var(--liner);
+    background-image: radial-gradient(var(--liner-dot) 1.1px, transparent 1.3px);
+    background-size: 22px 22px;
+}
+
+img {
+    filter: drop-shadow(0 8px 12px rgba(20, 20, 20, 0.22));
+}
+
+p {
+    max-width: 34em;
+    font-weight: 600;
+    line-height: 1.45;
 }
 
 body:not(.platform-mac, .platform-ios) :is(.platform-mac, .platform-ios) {
@@ -56,6 +78,24 @@ body.state-off :is(.state-on, .state-unknown) {
     display: none;
 }
 
+/* The one call to action: an orange vinyl pill, like the site's download button */
 button {
+    font: inherit;
     font-size: 1em;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--orange);
+    border: none;
+    border-radius: 999px;
+    padding: 10px 20px;
+    box-shadow: var(--lift);
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+button:focus-visible {
+    outline: 3px solid var(--cobalt);
+    outline-offset: 3px;
 }

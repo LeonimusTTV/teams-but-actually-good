@@ -302,7 +302,7 @@ async function startWatch(): Promise<void> {
   ctx = await esbuild.context({
     entryPoints: [path.join(SRC_DIR, "injection.ts")],
     bundle: true,
-    loader: { ".css": "text", ".svg": "dataurl" },
+    loader: { ".css": "text", ".svg": "dataurl", ".woff2": "dataurl" },
     outfile: path.join(DIST_DIR, "injection.js"),
     logLevel: "silent", // we print our own messages below
     plugins: [

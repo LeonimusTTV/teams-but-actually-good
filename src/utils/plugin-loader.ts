@@ -22,9 +22,10 @@ export default async function loadPlugins(): Promise<boolean> {
         const isPluginEnable = await getPluginSetting(plugin.name, "enabled");
 
         plugin.enable =
-          isPluginEnable !== null
+          plugin.required === true ||
+          (isPluginEnable !== null
             ? (isPluginEnable as boolean)
-            : plugin.enableByDefault === true;
+            : plugin.enableByDefault === true);
 
         // Init settings from schema: loads stored values or saves defaults
         if (plugin.settingsDef) {

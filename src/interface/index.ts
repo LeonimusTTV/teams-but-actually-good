@@ -31,7 +31,11 @@ export interface Patch {
 export interface Plugin {
   name: string;
   description?: string;
+  /** Enabled until the user disables it. The user can still toggle it. */
   enableByDefault?: boolean;
+  /** Always enabled and cannot be disabled by the user (core plugins). */
+  required?: boolean;
+  /** Runtime state, set by the plugin loader */
   enable?: boolean;
   /** Schema: types, descriptions, options — used by the UI to render controls */
   settingsDef?: SettingsDefinition;
@@ -41,6 +45,22 @@ export interface Plugin {
   patches: Patch[];
   mainEntry?: () => void;
   onChangeObserved?: () => void;
+}
+
+/**
+ * Declares a plugin. The returned type keeps every extra method and property,
+ * so there is no need to write an interface for what patches call with $self,
+ * and `this` is typed inside methods.
+ *
+ * @example
+ * export default definePlugin({
+ *   name: "MyPlugin",
+ *   patches: [{ find: "...", replacement: { match: /.../, replace: "$self.hello()" } }],
+ *   hello() { return this.settings?.greeting; },
+ * });
+ */
+export function definePlugin<T extends Plugin>(plugin: T & ThisType<T>): T {
+  return plugin;
 }
 
 export interface Styles {

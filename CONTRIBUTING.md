@@ -20,6 +20,15 @@ Development setup and guides are available in the [documentation](https://docs.t
 
 Pull requests should target the `main` branch.
 
+The CI runs on every pull request. Before pushing, you can run the same checks locally:
+
+```bash
+bun run typecheck
+bun run lint
+bun test
+bun run build
+```
+
 ### PR title & commit format
 
 PR titles **must** follow the [Conventional Commits](https://www.conventionalcommits.org/) format:
@@ -53,4 +62,6 @@ Before opening a PR for a new plugin:
 
 - **Open an issue first** to discuss the idea and make sure it fits the project before you invest time building it
 - Keep plugins focused, one clear purpose per plugin
+- Scaffold it with `bun run new-plugin <PluginName> "Short description"`, which uses `definePlugin` (typed `this`, no interface to write)
+- Use `required: true` only for core plugins the user must not disable; `enableByDefault: true` turns a plugin on until the user disables it
 - Avoid plugins that duplicate functionality already covered by Teams itself or by existing plugins
