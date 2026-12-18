@@ -10,16 +10,24 @@ import {
 import PluginLoader from "./utils/plugin-loader";
 import ThemeLoader from "./utils/theme-loader";
 import { themeManager } from "./utils/themes";
-import { injectNotificationModal } from "./utils/notifications";
-import { injectStyles } from "./utils/styles";
-import notificationStyles from "./styles/notifications.css";
+import { notify } from "./utils/notifications";
 import { getMainSetting, setMainSetting } from "./utils/storage";
 import { isSupportedTeamsHostname } from "./utils/teams-hostnames";
 import { applyPatches } from "./utils/patcher";
+import {
+  DOCS_URL,
+  REPO_URL,
+  TBAG_VERSION,
+  reportPluginError,
+  startPluginHealthMonitor,
+} from "./utils/plugin-health";
 
 document.documentElement?.setAttribute("data-tbg-injection", "booting");
 
 easyLogger("info", "Booting up...");
+
+// Before plugins and patches, so no failure is missed
+startPluginHealthMonitor();
 
 ThemeLoader().then((success) => {
   if (success) {
@@ -437,41 +445,74 @@ window.addEventListener("DOMContentLoaded", () => {
   Object.values(pluginRegistry).forEach((plugin) => {
     if (typeof plugin.mainEntry === "function" && plugin.enable) {
       try {
-        plugin.mainEntry();
+        // Some main entries are async: catch their rejections too
+        const result: unknown = plugin.mainEntry();
+        if (result instanceof Promise) {
+          result.catch((error) =>
+            reportPluginError(plugin.name || "unknown", "Startup", error),
+          );
+        }
         easyLogger(
           "info",
           `Executed main entry of plugin ${plugin.name || "unknown"}`,
         );
       } catch (error) {
-        easyLogger(
-          "error",
-          `Error executing main entry of plugin ${plugin.name || "unknown"}:`,
-          error as string,
-        );
+        reportPluginError(plugin.name || "unknown", "Startup", error);
       }
     }
   });
 
-  // Inject stylle / other stuff
-  injectStyles(notificationStyles, "tbg-notification-styles");
   themeManager();
-  /*injectNotificationModal(
-    "TeamsPatcher Injection Complete",
-    "All systems go!",
-    { duration: 30000, appName: "Test name" },
-  );*/
-
-  getMainSetting("firstTimeInjection").then((value) => {
-    if (value === null) {
-      injectNotificationModal(
-        "Welcome to Teams but (actually) good!",
-        "It looks like this is your first time using the extension. Feel free to explore the settings and customize your experience. Join our Discord for support and updates!",
-        { duration: 20000 },
-      );
-      setMainSetting("firstTimeInjection", false);
-    }
-  });
+  showWelcomeOrWhatsNew();
 
   document.documentElement?.setAttribute("data-tbg-injection", "ready");
   easyLogger("info", "TypeScript Injection Successful!");
 });
+
+/**
+ * First install: welcome message. After an update: link to the release notes.
+ */
+async function showWelcomeOrWhatsNew() {
+  const firstTime = (await getMainSetting("firstTimeInjection")) === null;
+  const lastSeenVersion = await getMainSetting("lastSeenVersion");
+
+  if (firstTime) {
+    notify.info(
+      "Welcome to Teams but (actually) good!",
+      "Open the Teams settings to explore the plugins and themes. Need help? Have a look at the documentation.",
+      {
+        duration: 20000,
+        actions: [
+          {
+            label: "Open the documentation",
+            primary: true,
+            onClick: () => window.open(DOCS_URL, "_blank")?.focus(),
+          },
+        ],
+      },
+    );
+    await setMainSetting("firstTimeInjection", false);
+  } else if (lastSeenVersion !== TBAG_VERSION) {
+    notify.success(
+      `Updated to v${TBAG_VERSION}`,
+      "Teams but (actually) good was updated. See what changed in this version.",
+      {
+        duration: 15000,
+        actions: [
+          {
+            label: "What's new",
+            primary: true,
+            onClick: () =>
+              window
+                .open(`${REPO_URL}/releases/tag/v${TBAG_VERSION}`, "_blank")
+                ?.focus(),
+          },
+        ],
+      },
+    );
+  }
+
+  if (lastSeenVersion !== TBAG_VERSION) {
+    await setMainSetting("lastSeenVersion", TBAG_VERSION);
+  }
+}

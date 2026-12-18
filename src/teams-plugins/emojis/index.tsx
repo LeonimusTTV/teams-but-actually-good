@@ -3,6 +3,7 @@ import { IPluginOptionComponentProps, OptionType } from "../../types/types";
 import * as React from "react";
 import { getPluginSetting, setPluginSetting } from "../../utils/storage";
 import { Devs } from "../../data/devs";
+import { reportPluginError } from "../../utils/plugin-health";
 
 type EmojiList = Array<{
   name: string;
@@ -202,8 +203,11 @@ function uploadCustomEmojiComponent({ ReactLib }: IPluginOptionComponentProps) {
         setPreviewUrl(null);
       })
       .catch((err) => {
-        console.error("Failed to upload emoji:", err);
         setStatus("error");
+        reportPluginError("CustomEmojis", "Emoji upload", err, {
+          title: "Emoji upload failed",
+          message: `"${emojiName}" could not be uploaded: ${err instanceof Error ? err.message : String(err)}`,
+        });
       });
   };
 
